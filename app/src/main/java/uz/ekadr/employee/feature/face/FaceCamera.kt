@@ -12,11 +12,17 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,12 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -96,7 +97,11 @@ class FaceCamera {
     var targetPose = FacePose.front
     var onCapture: ((ByteArray) -> Unit)? = null
 
-    val previewView: (Context) -> PreviewView = { ctx -> PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }.also { view = it } }
+    val previewView: (Context) -> PreviewView = { ctx -> PreviewView(ctx).apply {
+        scaleType = PreviewView.ScaleType.FILL_CENTER
+        // TextureView, so the preview can be clipped to the circle (a SurfaceView ignores Compose clipping).
+        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+    }.also { view = it } }
     private var view: PreviewView? = null
     private var provider: ProcessCameraProvider? = null
     private val executor = Executors.newSingleThreadExecutor()
@@ -272,8 +277,10 @@ class FaceCamera {
 }
 
 /**
- * Camera screen with the oval guide, live instructions and the shutter. Walks through `poses` in ONE camera
- * session: after each accepted frame it confirms briefly, then asks for the next pose (front → left → right).
+ * Face ID–style capture screen: dark background, the live camera in a circle with the tick ring around it, a
+ * large instruction above and the live guidance below. No shutter — the frame is taken automatically once it
+ * holds steady (the current pose's ring segment fills green meanwhile). Walks through `poses` in ONE camera
+ * session (front → left → right) with a short "captured ✓" between them.
  */
 @Composable
 fun FaceCaptureView(
@@ -294,18 +301,16 @@ fun FaceCaptureView(
     LaunchedEffect(Unit) {
         camera.onCapture = { jpeg ->
             captures = captures + (poses[index] to jpeg)
-            if (index + 1 >= poses.size) {
-                camera.stop()
-                onComplete(captures)
-            } else {
-                Haptics.success()
-                confirming = true
-                scope.launch {
-                    delay(700)
-                    index += 1
-                    confirming = false
-                    camera.rearm(poses[index])
-                }
+            Haptics.success()
+            confirming = true
+            val last = index + 1 >= poses.size
+            if (last) camera.stop()
+            scope.launch {
+                delay(if (last) 650 else 800)
+                if (last) { onComplete(captures); return@launch }
+                index += 1
+                confirming = false
+                camera.rearm(poses[index])
             }
         }
         camera.rearm(poses[0])
@@ -316,83 +321,97 @@ fun FaceCaptureView(
     DisposableEffect(Unit) { onDispose { camera.stop() } }
 
     val statusText = when {
-        confirming -> L("face.capture.saved")
+        confirming -> if (index + 1 >= poses.size) L("face.capture.done") else L("face.capture.saved")
         camera.status == FaceCamera.Status.running -> camera.guidance.text
         camera.status == FaceCamera.Status.unavailable -> L("apierr.camera_unavailable")
         camera.status == FaceCamera.Status.denied -> L("apierr.camera_denied")
         else -> L("common.loading")
     }
+    val good = confirming || camera.guidance == FaceCamera.Guidance.ready
+    val fill by animateFloatAsState(if (confirming) 1f else camera.steadiness.toFloat(), tween(250), label = "fill")
+    val segments = FaceScanRing.layout(poses).mapIndexed { i, arc ->
+        val done = captures[poses[i]] != null
+        FaceScanRing.Segment(arc.first, arc.second, if (done) 1f else if (i == index) fill else 0f,
+            i == index && !done && camera.status == FaceCamera.Status.running)
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (camera.status == FaceCamera.Status.running || camera.status == FaceCamera.Status.starting) {
-            AndroidView(factory = camera.previewView, modifier = Modifier.fillMaxSize())
-        }
-        Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(44.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                        .clickable { camera.stop(); onCancel() }.semantics { contentDescription = L("common.cancel") },
-                    contentAlignment = Alignment.Center,
-                ) { SFIcon("xmark", 20.dp, Color.White) }
-                Spacer(Modifier.weight(1f))
-                if (AppConfig.shared.isDemo) DemoBadge()
-            }
-            if (poses.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    poses.forEachIndexed { i, pose ->
-                        val done = captures[pose] != null
-                        val fg = if (done) EKColor.success else if (i == index) Color.White else Color.White.copy(alpha = 0.55f)
-                        Row(
-                            Modifier.background(Color.Black.copy(alpha = if (i == index) 0.55f else 0.3f), CircleShape).padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            SFIcon(if (done) "checkmark.circle.fill" else "circle", 14.dp, fg)
-                            Text(L("enroll.poseShort.${pose.name}"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg)
+        BoxWithConstraints(Modifier.fillMaxSize().coverBarsPadding().padding(horizontal = 22.dp)) {
+            val d = (maxWidth - 100.dp).coerceIn(160.dp, 310.dp).let { if (maxHeight < 640.dp) minOf(it, maxHeight * 0.42f) else it }
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Top bar
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        L("common.cancel"), fontSize = 17.sp, color = Color.White,
+                        modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
+                            .clickable { camera.stop(); onCancel() }.wrapContentHeight().padding(horizontal = 4.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (AppConfig.shared.isDemo) DemoBadge()
+                }
+                AnimatedContent(minOf(index, poses.size - 1), transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(250)) }, label = "title") { i ->
+                    Text(
+                        title(i), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center, maxLines = 2,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(top = 8.dp).wrapContentHeight().testTag("faceCaptureTitle"),
+                    )
+                }
+                Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
+                Box(Modifier.fillMaxWidth().clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                    FaceScanRing(diameter = d, segments = segments)
+                    Box(
+                        Modifier.size(d).clip(CircleShape).background(Color(0xFF1C1C1E)).border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (camera.status == FaceCamera.Status.running || camera.status == FaceCamera.Status.starting) {
+                            AndroidView(factory = camera.previewView, modifier = Modifier.fillMaxSize())
+                        } else {
+                            SFIcon("faceid", d * 0.32f, Color.White.copy(alpha = 0.35f))
+                        }
+                        androidx.compose.animation.AnimatedVisibility(confirming, enter = scaleIn(initialScale = 0.6f) + fadeIn(), exit = scaleOut() + fadeOut()) {
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(70.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                                    SFIcon("checkmark.circle.fill", 76.dp, FaceScanRing.green)
+                                }
+                            }
                         }
                     }
                 }
-            }
-            Text(
-                title(minOf(index, poses.size - 1)), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                textAlign = TextAlign.Center, modifier = Modifier.testTag("faceCaptureTitle"),
-            )
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(250.dp, 330.dp), contentAlignment = Alignment.Center) {
-                val ready = confirming || camera.guidance == FaceCamera.Guidance.ready
-                val progress = if (confirming) 1f else camera.steadiness.toFloat()
-                Canvas(Modifier.fillMaxSize()) {
-                    val inset = 2.5.dp.toPx()
-                    drawOval(Color.White.copy(alpha = 0.35f), Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset), style = Stroke(3.dp.toPx()))
-                    if (progress > 0f) {
-                        drawArc(
-                            if (ready) EKColor.success else Color.White, -90f, 360f * progress, false,
-                            Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round),
-                        )
+                Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
+                AnimatedContent(statusText, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) }, label = "status") { s ->
+                    Text(
+                        s, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (good) FaceScanRing.green else Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).wrapContentHeight().testTag("faceGuidance"),
+                    )
+                }
+                if (poses.size > 1) {
+                    Row(Modifier.padding(top = 10.dp).semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        poses.forEachIndexed { i, pose ->
+                            val done = captures[pose] != null
+                            val current = i == index
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(
+                                    Modifier.size(26.dp).background(
+                                        if (done) FaceScanRing.green else Color.White.copy(alpha = if (current) 0.22f else 0.08f), CircleShape,
+                                    ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (done) SFIcon("checkmark", 14.dp, Color.Black)
+                                    else Text("${i + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = if (current) 1f else 0.5f))
+                                }
+                                Text(
+                                    L("enroll.poseShort.${pose.name}"), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                    color = if (done) FaceScanRing.green else Color.White.copy(alpha = if (current) 0.9f else 0.45f),
+                                )
+                            }
+                        }
                     }
                 }
-                androidx.compose.animation.AnimatedVisibility(confirming, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-                    Box(Modifier.size(76.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                        SFIcon("checkmark.circle.fill", 72.dp, EKColor.success)
-                    }
-                }
+                Text(
+                    L("face.capture.privacy"), style = EKFont.footnote, color = Color.White.copy(alpha = 0.5f), textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 18.dp, bottom = 8.dp),
+                )
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                statusText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-                modifier = Modifier.background(Color.Black.copy(alpha = 0.45f), CircleShape).padding(horizontal = 18.dp, vertical = 10.dp).testTag("faceGuidance"),
-            )
-            Text(L("face.capture.privacy"), style = EKFont.footnote, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
-            val canShoot = !confirming && camera.guidance == FaceCamera.Guidance.ready
-            Box(
-                Modifier.size(70.dp).alpha(if (canShoot) 1f else 0.4f).background(Color.White, CircleShape)
-                    .clickable(enabled = canShoot) { camera.captureNow() }
-                    .semantics { contentDescription = L("face.capture.shutter") },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.padding(5.dp).fillMaxSize().border(3.dp, Color.Black.copy(alpha = 0.2f), CircleShape)) }
         }
     }
 }

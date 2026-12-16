@@ -98,13 +98,7 @@ fun LanguageMenu() {
 
 /** Header block reused on recovery screens. */
 @Composable
-fun AuthHeader(icon: String, title: String, subtitle: String) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EKSpacing.sm)) {
-        IconTile(icon, tone = BadgeTone.info, size = 56.dp)
-        Text(title, style = EKFont.title, color = EKColor.textPrimary)
-        Text(subtitle, style = EKFont.body, color = EKColor.textSecondary)
-    }
-}
+fun AuthHeader(icon: String, title: String, subtitle: String) = IconHeader(icon, title, subtitle)
 
 /** Inline message banner (form error / notice). */
 @Composable

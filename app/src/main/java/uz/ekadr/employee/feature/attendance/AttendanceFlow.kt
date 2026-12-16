@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import uz.ekadr.employee.core.l10n.L
 import uz.ekadr.employee.core.location.Geofence
@@ -16,7 +19,6 @@ import uz.ekadr.employee.core.network.userMessage
 import uz.ekadr.employee.core.util.Haptics
 import uz.ekadr.employee.core.util.trimmed
 import uz.ekadr.employee.data.model.AttendancePolicy
-import uz.ekadr.employee.data.model.AttendanceRecord
 import uz.ekadr.employee.data.model.FaceEnrollmentState
 import uz.ekadr.employee.data.model.Office
 import uz.ekadr.employee.data.repo.AttendanceEventRequest
@@ -43,6 +45,9 @@ class AttendanceFlow(
     private val faces: FaceRepository,
     private val location: LocationProviding,
     private val scope: CoroutineScope,
+    /** False only in DEMO mode: the location is still read (and its accuracy checked), but the employee may be
+     *  anywhere. With the real API the geofence is enforced here and again by the server. */
+    private val enforcesGeofence: Boolean = true,
 ) {
     enum class Step {
         eligibility, location, office, face, submit;
@@ -70,10 +75,9 @@ class AttendanceFlow(
     sealed class Stage {
         data object Idle : Stage()
         data object Running : Stage()
-        /** Waiting for the face capture of verification session [session]. */
-        data class FaceCapture(val session: FaceSession) : Stage()
+        /** The camera is open; the verification session is requested meanwhile ([faceSessionJob]). */
+        data object FaceCapture : Stage()
         data class Failed(val failure: Failure) : Stage()
-        data class Done(val record: AttendanceRecord) : Stage()
     }
 
     var action by mutableStateOf<AttendanceAction?>(null)
@@ -92,6 +96,10 @@ class AttendanceFlow(
         private set
 
     private var faceVerificationId: String? = null
+    /** The location fix, requested while the camera is open. */
+    private var locationJob: Deferred<LocationFix>? = null
+    /** The face verification session, requested while the camera is open. */
+    private var faceSessionJob: Deferred<FaceSession>? = null
     /** Same idempotency key for retries of one attempt — a repeated request cannot double-record. */
     private var clientEventId = UUID.randomUUID().toString().uppercase()
 
@@ -118,36 +126,70 @@ class AttendanceFlow(
     fun start(action: AttendanceAction) {
         if (!(stage == Stage.Idle || isTerminal)) return
         this.action = action
-        states.clear()
-        office = null
-        distance = null
-        fix = null
-        faceVerificationId = null
         reviewSent = false
         clientEventId = UUID.randomUUID().toString().uppercase()
         if (action.isBoundary) stage = Stage.Running
-        scope.launch { run(Step.eligibility) }
+        begin()
     }
 
-    /** Retry from the failed step (keeps the idempotency key when only the submission failed). */
+    /** A failed submission is simply sent again (same proof, same idempotency key);
+     *  any other failure starts over with a new location fix and a new face capture. */
     fun retry() {
         val f = (stage as? Stage.Failed)?.failure ?: return
-        if (f.step != Step.submit) clientEventId = UUID.randomUUID().toString().uppercase()
-        if (f.step == Step.face || (f.step == Step.submit && f.code == "face_verification_required")) faceVerificationId = null
         stage = Stage.Running
-        var from = f.step
-        if (from == Step.office) from = Step.location // re-read the position after moving
-        if (from == Step.submit && faceVerificationId == null && policy?.requireFace == true && action?.isBoundary == true) from = Step.face
-        scope.launch { run(from) }
+        if (f.step == Step.submit) {
+            scope.launch { run(Step.submit) }
+        } else {
+            clientEventId = UUID.randomUUID().toString().uppercase()
+            begin()
+        }
     }
 
     fun reset() {
+        cancelJobs()
         stage = Stage.Idle
         action = null
         states.clear()
     }
 
-    private val isTerminal: Boolean get() = stage is Stage.Failed || stage is Stage.Done
+    private fun cancelJobs() {
+        locationJob?.cancel(); locationJob = null
+        faceSessionJob?.cancel(); faceSessionJob = null
+    }
+
+    private val isTerminal: Boolean get() = stage is Stage.Failed
+
+    /** Eligibility (synchronous), then the camera opens AT ONCE while the location and the verification session
+     *  are requested in the background — nothing waits for the network before the employee sees the camera. */
+    private fun begin() {
+        val action = action ?: return
+        states.clear()
+        office = null
+        distance = null
+        fix = null
+        faceVerificationId = null
+        cancelJobs()
+        states[Step.eligibility] = StepState.running
+        if (!checkEligibility(action)) return
+        states[Step.eligibility] = StepState.done
+        val p = policy
+        if (action.isBoundary && p?.requireLocation == true) requestLocation(p)
+        if (action.isBoundary && p?.requireFace == true) {
+            // Own job: a failed request must not cancel the app scope; it is reported after the capture.
+            faceSessionJob = scope.async(SupervisorJob()) { faces.startVerification(action.eventKind) }
+            stage = Stage.FaceCapture
+            return
+        }
+        val next = visibleSteps.getOrNull(1) ?: return
+        scope.launch { run(next) }
+    }
+
+    private fun requestLocation(p: AttendancePolicy): Deferred<LocationFix> =
+        scope.async(SupervisorJob()) { location.currentFix(p.maxAccuracyM, 15.0) }.also { locationJob = it }
+
+    /** False once the user closed the flow (breaks never show it, so they stay active). */
+    private fun isActive(action: AttendanceAction): Boolean =
+        this.action == action && (!action.isBoundary || stage == Stage.Running)
 
     private suspend fun run(first: Step) {
         val action = action ?: return
@@ -161,8 +203,8 @@ class AttendanceFlow(
                 Step.location -> readLocation()
                 Step.office -> checkOffice()
                 Step.face -> {
-                    beginFace(action)
-                    return // continues in `faceCaptured`
+                    begin() // reopens the camera; continues in `faceCaptured`
+                    return
                 }
                 Step.submit -> submit(action)
             }
@@ -211,7 +253,8 @@ class AttendanceFlow(
     private suspend fun readLocation(): Boolean {
         val policy = policy ?: return false
         try {
-            val f = location.currentFix(policy.maxAccuracyM, 15.0)
+            val f = (locationJob ?: requestLocation(policy)).await()
+            locationJob = null
             fix = f
             if (f.accuracyM > policy.maxAccuracyM) {
                 fail(Step.location, "location_accuracy_low", L("flow.error.accuracy", f.accuracyM.roundToInt(), policy.maxAccuracyM.toInt()))
@@ -242,6 +285,11 @@ class AttendanceFlow(
         val n = Geofence.nearest(fix, offices)
         if (n != null) {
             distance = n.second
+            if (!enforcesGeofence) {
+                // DEMO: record against the nearest office wherever the employee is (the API build enforces the geofence).
+                office = n.first
+                return true
+            }
             fail(Step.office, "outside_geofence", L("flow.error.outside", n.first.name, n.second.roundToInt(), n.first.radiusM.toInt()))
         } else {
             fail(Step.office, "no_office_assigned", retry = false)
@@ -249,22 +297,25 @@ class AttendanceFlow(
         return false
     }
 
-    private suspend fun beginFace(action: AttendanceAction) {
-        try {
-            val s = faces.startVerification(action.eventKind)
-            stage = Stage.FaceCapture(s)
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            failFromServer(Step.face, e)
-        }
-    }
-
-    /** Called by the camera view with an in-memory JPEG (never saved). */
-    fun faceCaptured(jpeg: ByteArray, faceSession: FaceSession) {
+    /** Called by the camera view with an in-memory JPEG (never saved): location → office → face → submit. */
+    fun faceCaptured(jpeg: ByteArray) {
+        val action = action ?: return
+        val sessionJob = faceSessionJob ?: return
         stage = Stage.Running
         scope.launch {
+            if (Step.location in visibleSteps) {
+                states[Step.location] = StepState.running
+                if (!readLocation() || !isActive(action)) return@launch
+                states[Step.location] = StepState.done
+                states[Step.office] = StepState.running
+                if (!checkOffice()) return@launch
+                states[Step.office] = StepState.done
+            }
+            states[Step.face] = StepState.running
             try {
+                val faceSession = sessionJob.await()
                 val r = faces.verify(faceSession.id, jpeg)
+                if (!isActive(action)) return@launch
                 val id = r.verificationId
                 if (!r.isVerified || id == null) {
                     fail(Step.face, if (r.result == "liveness_failed") "liveness_failed" else "face_verification_failed")
@@ -275,13 +326,14 @@ class AttendanceFlow(
                 run(Step.submit)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                failFromServer(Step.face, e)
+                if (isActive(action)) failFromServer(Step.face, e)
             }
         }
     }
 
-    /** Camera could not be used (unavailable / permission denied / cancelled). */
+    /** Camera could not be used (unavailable / permission denied); "cancel" just closes the flow. */
     fun faceUnavailable(code: String) {
+        if (code == "face_cancelled") { reset(); return }
         fail(Step.face, code, retry = code != "camera_unavailable", settings = code == "camera_denied")
     }
 
@@ -293,13 +345,12 @@ class AttendanceFlow(
             faceVerificationId = if (action.isBoundary) faceVerificationId else null,
             clientEventId = clientEventId)
         return try {
-            val rec = attendance.submit(event, action)
+            attendance.submit(event, action)
             states[Step.submit] = StepState.done
-            if (action.isBoundary) {
-                stage = Stage.Done(rec)
+            if (action.isBoundary && isActive(action)) {
+                // Done: close the screen. The store has already announced "Ish boshlandi: HH:MM" and the timer runs.
                 Haptics.success()
-            } else {
-                stage = Stage.Idle
+                reset()
             }
             true
         } catch (e: Exception) {

@@ -536,7 +536,9 @@ fun AttendanceDetailView(id: String, onBack: () -> Unit) {
 
 // MARK: - Flow sheet
 
-/** Sheet that walks through the check-in / check-out steps and shows only server-confirmed results. */
+/** Check-in / check-out: the face camera opens at once (location and the verification session are requested in
+ *  the background); after the capture only a short "checking" sheet, which closes by itself on success — the store's
+ *  toast says "Ish boshlandi: HH:MM" and the timer runs. Only a refusal stays, with the reason and what to do. */
 @Composable
 fun AttendanceFlowSheet() {
     val c = LocalContainer.current
@@ -551,7 +553,7 @@ fun AttendanceFlowSheet() {
         FullScreenCover({ flow.faceUnavailable("face_cancelled") }) {
             FaceCaptureView(
                 FacePose.front, L("flow.face.title"),
-                onCapture = { jpeg -> flow.faceCaptured(jpeg, stage.session) },
+                onCapture = { jpeg -> flow.faceCaptured(jpeg) },
                 onUnavailable = { flow.faceUnavailable(it) },
                 onCancel = { flow.faceUnavailable("face_cancelled") },
             )
@@ -566,28 +568,6 @@ fun AttendanceFlowSheet() {
                     style = EKFont.title, color = EKColor.textPrimary, modifier = Modifier.weight(1f),
                 )
                 if (AppConfig.shared.isDemo) DemoBadge()
-            }
-            Column(Modifier.fillMaxWidth().ekCard()) {
-                flow.visibleSteps.forEach { step ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 9.dp).testTag("flowStep.${step.key}").semantics(mergeDescendants = true) {},
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            when (flow.state(step)) {
-                                AttendanceFlow.StepState.running -> CircularProgressIndicator(color = EKColor.brandBlue, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                AttendanceFlow.StepState.done -> SFIcon("checkmark.circle.fill", 24.dp, EKColor.success)
-                                AttendanceFlow.StepState.failed -> SFIcon("xmark.circle.fill", 24.dp, EKColor.error)
-                                AttendanceFlow.StepState.skipped -> SFIcon("minus.circle", 24.dp, EKColor.textTertiary)
-                                AttendanceFlow.StepState.pending -> SFIcon("circle", 24.dp, EKColor.textTertiary)
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(step.title, style = EKFont.subheadlineMedium, color = EKColor.textPrimary)
-                            stepDetail(flow, step)?.let { Text(it, style = EKFont.footnote, color = EKColor.textSecondary) }
-                        }
-                    }
-                }
             }
             when (stage) {
                 is AttendanceFlow.Stage.Failed -> {
@@ -625,33 +605,18 @@ fun AttendanceFlowSheet() {
                         SecondaryButton(L("common.close"), Modifier.testTag("flowClose"), kind = SecondaryKind.outline) { flow.reset() }
                     }
                 }
-                is AttendanceFlow.Stage.Done -> {
-                    val rec = stage.record
-                    val time = (if (flow.action == AttendanceAction.checkOut) rec.checkOut else rec.checkIn)?.let { EKFormat.time(it) } ?: "--:--"
-                    Column(Modifier.fillMaxWidth().ekCard(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EKSpacing.sm)) {
-                        SFIcon("checkmark.seal.fill", 58.dp, EKColor.success)
-                        Text(
-                            if (flow.action == AttendanceAction.checkOut) L("flow.done.checkOut", time) else L("flow.done.checkIn", time),
-                            style = EKFont.title3, color = EKColor.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.testTag("flowDone"),
-                        )
-                        Text(L("flow.done.server"), style = EKFont.footnote, color = EKColor.textSecondary, textAlign = TextAlign.Center)
-                        if (rec.status == AttendanceStatus.late) StatusBadge(L("flow.lateBy", EKFormat.duration(rec.lateMinutes)), tone = BadgeTone.warning)
-                        PrimaryButton(L("common.done"), Modifier.testTag("flowFinish"), icon = "checkmark") { flow.reset() }
-                    }
+                else -> Column(
+                    Modifier.fillMaxWidth().padding(vertical = EKSpacing.lg).testTag("flowActivity"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EKSpacing.sm),
+                ) {
+                    CircularProgressIndicator(color = EKColor.brandBlue, strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
+                    Text(L("flow.activity.preparing"), style = EKFont.subheadlineMedium, color = EKColor.textPrimary)
+                    Text(L("flow.running.hint"), style = EKFont.footnote, color = EKColor.textSecondary, textAlign = TextAlign.Center)
                 }
-                else -> Text(L("flow.running.hint"), style = EKFont.footnote, color = EKColor.textSecondary)
             }
         }
     }
     if (showEnrollment) FullScreenCover({ showEnrollment = false }) { FaceEnrollmentFlowView(FaceFlowMode.settings) { showEnrollment = false } }
-}
-
-private fun stepDetail(flow: AttendanceFlow, step: AttendanceFlow.Step): String? = when (step) {
-    AttendanceFlow.Step.location -> flow.fix?.let { L("flow.location.accuracy", it.accuracyM.roundToInt()) } ?: L("flow.location.hint")
-    AttendanceFlow.Step.office -> flow.office?.let { L("flow.office.match", it.name, (flow.distance ?: 0.0).roundToInt()) }
-    AttendanceFlow.Step.face -> if (flow.state(AttendanceFlow.Step.face) == AttendanceFlow.StepState.done) L("flow.face.verified") else null
-    AttendanceFlow.Step.submit -> if (flow.state(AttendanceFlow.Step.submit) == AttendanceFlow.StepState.running) L("flow.submit.waiting") else null
-    AttendanceFlow.Step.eligibility -> null
 }
 
 /** Where and how attendance is recorded — from the company's policy and offices (`GET me`). */

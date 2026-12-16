@@ -136,8 +136,8 @@ class MockAttendanceRepository(private val source: MockDataSource, private val f
             if (fix.accuracyM > policy.maxAccuracyM) throw APIError("location_accuracy_low", 422)
             val offices = listOf(DemoTenant.office)
             event.officeId?.let { id -> offices.firstOrNull { it.id == id }?.let { if (!it.active) throw APIError("office_disabled", 409) } }
-            val match = Geofence.matchingOffice(fix, offices)
-            if (match == null || (event.officeId != null && match.first.id != event.officeId)) throw APIError("outside_geofence", 422)
+            // DEMO: the geofence is not enforced — a check-in is accepted wherever the employee is.
+            // The real backend must reject `outside_geofence` (docs/api/EMPLOYEE_API.md → attendance/events).
         }
         if (needsChecks && policy.requireFace) {
             if (!face.consume(event.faceVerificationId)) throw APIError("face_verification_required", 403)

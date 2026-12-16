@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import uz.ekadr.employee.core.l10n.L
 import uz.ekadr.employee.core.util.PDFGenerator
 import uz.ekadr.employee.feature.face.FullScreenCover
+import uz.ekadr.employee.feature.face.coverBarsPadding
 import java.io.File
 
 /** A generated PDF to show (iOS `PreviewFile`). */
@@ -34,7 +35,7 @@ fun PDFPreviewSheet(preview: PreviewFile, onDismiss: () -> Unit) {
         pages = withContext(Dispatchers.IO) { runCatching { PDFGenerator.render(preview.file, 1240) }.getOrDefault(emptyList()) }
     }
     FullScreenCover(onDismiss) {
-        Column(Modifier.fillMaxSize().background(EKColor.background).systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(EKColor.background).coverBarsPadding()) {
             EKTitleBar(
                 preview.title,
                 leading = SheetAction(L("common.close"), onClick = onDismiss),

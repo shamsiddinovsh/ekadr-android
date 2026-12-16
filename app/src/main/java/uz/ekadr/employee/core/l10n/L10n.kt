@@ -19,7 +19,13 @@ enum class AppLanguage {
             en -> "English"
         }
 
-    val shortCode: String get() = name.uppercase()
+    /** Short label for the language switcher, in the language's own script (never translated). */
+    val shortCode: String
+        get() = when (this) {
+            uz -> "O‘z"
+            ru -> "Ру"
+            en -> "En"
+        }
 
     val locale: Locale
         get() = when (this) {

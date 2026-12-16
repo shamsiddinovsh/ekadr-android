@@ -146,7 +146,8 @@ class AppContainer(context: Context, val config: AppConfig, launchFlags: Set<Str
         notifications = NotificationsStore(notificationRepo, toasts, scope)
         session = SessionStore(auth, employees, tokens, preferences, config, scope)
         attendance = AttendanceStore(attendanceRepo, toasts) { notifications.refreshSilently() }
-        attendanceFlow = AttendanceFlow(session, attendance, faces, LocationService(context), scope)
+        attendanceFlow = AttendanceFlow(session, attendance, faces, LocationService(context), scope,
+            enforcesGeofence = !config.isDemo)
         requests = RequestsStore(requestRepo, toasts) { notifications.refreshSilently() }
         schedule = ScheduleStore(attendance, requests)
         payroll = PayrollStore(payrollRepo, preferences)

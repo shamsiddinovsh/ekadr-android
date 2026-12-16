@@ -256,6 +256,26 @@ fun IconTile(systemName: String, modifier: Modifier = Modifier, tone: BadgeTone 
     Box(modifier.size(size), contentAlignment = Alignment.Center) { EKSymbol(systemName, size * 0.7f, tint) }
 }
 
+/** Soft square tile with a logo-blue icon — the leading mark of [IconHeader] and detail headers. */
+@Composable
+fun IconHeaderTile(systemName: String, modifier: Modifier = Modifier, size: Dp = 52.dp) {
+    Box(modifier.size(size).background(EKColor.blueSoft, RoundedCornerShape(size * 0.28f)), contentAlignment = Alignment.Center) {
+        EKSymbol(systemName, size * 0.5f, EKColor.logoBlue)
+    }
+}
+
+/** Screen header: the icon tile on the left, the title and its explanation beside it (not stacked under the icon). */
+@Composable
+fun IconHeader(icon: String, title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EKSpacing.md), verticalAlignment = Alignment.Top) {
+        IconHeaderTile(icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = EKFont.title3, color = EKColor.textPrimary)
+            Text(subtitle, style = EKFont.subheadline, color = EKColor.textSecondary)
+        }
+    }
+}
+
 @Composable
 fun EmployeeAvatar(
     initials: String,

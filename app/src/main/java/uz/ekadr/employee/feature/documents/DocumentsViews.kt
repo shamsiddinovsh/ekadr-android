@@ -139,11 +139,15 @@ fun DocumentDetailView(id: String, onBack: () -> Unit) {
     }
     EKScreen(L("documents.detail.title"), onBack) {
         Column(Modifier.fillMaxWidth().ekCard(), verticalArrangement = Arrangement.spacedBy(EKSpacing.sm)) {
-            IconTile(d.category.icon, tone = BadgeTone.info, size = 56.dp)
-            Text(d.title, style = EKFont.title3, color = EKColor.textPrimary)
-            Row(horizontalArrangement = Arrangement.spacedBy(EKSpacing.xs)) {
-                StatusBadge(d.status.title, Modifier.testTag("documentStatus"), tone = d.status.tone)
-                StatusBadge(d.category.title, tone = BadgeTone.neutral)
+            Row(horizontalArrangement = Arrangement.spacedBy(EKSpacing.md), verticalAlignment = Alignment.Top) {
+                IconHeaderTile(d.category.icon)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EKSpacing.xs)) {
+                    Text(d.title, style = EKFont.title3, color = EKColor.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(EKSpacing.xs)) {
+                        StatusBadge(d.status.title, Modifier.testTag("documentStatus"), tone = d.status.tone)
+                        StatusBadge(d.category.title, tone = BadgeTone.neutral)
+                    }
+                }
             }
             Text(d.summary, style = EKFont.body, color = EKColor.textSecondary)
         }
