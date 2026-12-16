@@ -1,0 +1,6 @@
+/* Android-only overrides of the shared iOS strings (platform names and system paths). */
+"biometric.android.name" = "Биометрический вход";
+"welcome.page3.text" = "Расчётные листы и документы защищены биометрией.";
+"apierr.location_disabled" = "Геолокация выключена. Включите её в Настройки → Местоположение.";
+"notifSettings.demo" = "Демо-режим: настройки сохраняются, но push-уведомления заработают после подключения сервера и FCM.";
+"common.ok" = "OK";

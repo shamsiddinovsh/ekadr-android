@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- iOS Assets.xcassets/LaunchBackground -->
+    <color name="launch_background">#F6F9FA</color>
+    <color name="brand_blue">#2457E6</color>
+</resources>

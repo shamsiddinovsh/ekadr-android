@@ -1,0 +1,6 @@
+/* Android-only overrides of the shared iOS strings (platform names and system paths). */
+"biometric.android.name" = "Biometrik kirish";
+"welcome.page3.text" = "Hisob varaqalari va shaxsiy hujjatlaringiz biometrik himoya bilan himoyalangan.";
+"apierr.location_disabled" = "Joylashuv o‘chirilgan. Sozlamalar → Joylashuv bo‘limida yoqing.";
+"notifSettings.demo" = "Demo rejim: sozlamalar saqlanadi, lekin push-bildirishnomalar backend va FCM ulanganidan so‘ng ishlaydi.";
+"common.ok" = "OK";

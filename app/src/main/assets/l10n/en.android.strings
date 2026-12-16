@@ -1,0 +1,6 @@
+/* Android-only overrides of the shared iOS strings (platform names and system paths). */
+"biometric.android.name" = "Biometric sign-in";
+"welcome.page3.text" = "Payslips and personal documents are protected with biometrics.";
+"apierr.location_disabled" = "Location is off. Turn it on in Settings → Location.";
+"notifSettings.demo" = "Demo mode: settings are saved, but push notifications require the backend and FCM.";
+"common.ok" = "OK";
