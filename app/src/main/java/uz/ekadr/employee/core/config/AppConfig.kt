@@ -6,7 +6,7 @@ import java.net.URI
 /**
  * Where the app gets its data from.
  *
- * * `demo` — the on-device demo dataset (`MockDataSource`). Every screen shows a "DEMO" label;
+ * * `demo` — the on-device demo dataset (`MockDataSource`). Since 2026-12-17 the UI shows no "DEMO" label;
  *   nothing is sent to a server and no real company account is verified.
  * * `api` — the eKadr backend (`docs/api/EMPLOYEE_API.md`). No fake results: a missing endpoint is
  *   shown as "not available yet", never as success.

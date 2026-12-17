@@ -190,7 +190,6 @@ fun DocumentDetailView(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        DemoNotice(L("documents.demoNotice"))
     }
     preview?.let { PDFPreviewSheet(it) { preview = null } }
     EKConfirmation(confirmation) { confirmation = null }

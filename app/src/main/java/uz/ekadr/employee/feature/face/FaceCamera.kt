@@ -57,7 +57,6 @@ import uz.ekadr.employee.core.l10n.L
 import uz.ekadr.employee.core.util.Haptics
 import uz.ekadr.employee.core.util.PermissionBridge
 import uz.ekadr.employee.data.repo.FacePose
-import uz.ekadr.employee.feature.auth.DemoBadge
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
@@ -347,7 +346,6 @@ fun FaceCaptureView(
                             .clickable { camera.stop(); onCancel() }.wrapContentHeight().padding(horizontal = 4.dp),
                     )
                     Spacer(Modifier.weight(1f))
-                    if (AppConfig.shared.isDemo) DemoBadge()
                 }
                 AnimatedContent(minOf(index, poses.size - 1), transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(250)) }, label = "title") { i ->
                     Text(

@@ -182,8 +182,9 @@ class MockAttendanceRepository(private val source: MockDataSource, private val f
                 if (r.date < today && r.checkIn != null && r.checkOut == null) {
                     val day = r.date
                     r.copy(
-                        breakEnd = if (r.breakStart != null && r.breakEnd == null) day.at(db.shift.breakEndMinute) else r.breakEnd,
-                        checkOut = day.at(db.shift.endMinute),
+                        // Never close before the employee arrived (a check-in after the shift end would get 0 min).
+                        breakEnd = if (r.breakStart != null && r.breakEnd == null) maxOf(day.at(db.shift.breakEndMinute), r.breakStart) else r.breakEnd,
+                        checkOut = maxOf(day.at(db.shift.endMinute), r.checkIn),
                         note = L("attendance.autoClosed"))
                 } else r
             }

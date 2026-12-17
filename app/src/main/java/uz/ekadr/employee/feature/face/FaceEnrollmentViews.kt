@@ -76,7 +76,6 @@ import uz.ekadr.employee.data.model.FaceEnrollmentState
 import uz.ekadr.employee.data.repo.FacePose
 import uz.ekadr.employee.data.repo.FaceSession
 import uz.ekadr.employee.feature.auth.CheckboxRow
-import uz.ekadr.employee.feature.auth.DemoBadge
 
 /** Bar insets the content of a [FullScreenCover] must keep clear of (null outside a cover). */
 val LocalCoverInsets = staticCompositionLocalOf<WindowInsets?> { null }
@@ -260,7 +259,6 @@ fun FaceEnrollmentFlowView(mode: FaceFlowMode, onFinish: (FaceEnrollmentInfo?) -
                 ) { SFIcon("xmark", 16.dp, EKColor.textPrimary) }
             }
             Spacer(Modifier.weight(1f))
-            if (AppConfig.shared.isDemo) DemoBadge()
         }
 
         // Content
@@ -275,7 +273,6 @@ fun FaceEnrollmentFlowView(mode: FaceFlowMode, onFinish: (FaceEnrollmentInfo?) -
                     Hero(HeroTone.idle, "faceid", L("enroll.title"), L("enroll.subtitle"), idleSegments)
                     Section(L("enroll.section.steps")) { PoseTiles(poses, captures) }
                     Section(L("enroll.section.privacy")) { InfoList() }
-                    if (AppConfig.shared.isDemo) DemoNotice(L("enroll.demo"))
                     ConsentCard()
                 }
                 EnrollStep.Capture -> {
@@ -659,7 +656,6 @@ fun FaceVerificationSettingsView(onBack: () -> Unit) {
         else -> BadgeTone.neutral
     }
     EKScreen(L("faceSettings.title"), onBack) {
-        if (AppConfig.shared.isDemo) Row { Spacer(Modifier.weight(1f)); DemoBadge() }
         Column(Modifier.fillMaxWidth().ekCard(), verticalArrangement = Arrangement.spacedBy(EKSpacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(L("faceSettings.status"), style = EKFont.subheadlineMedium, color = EKColor.textSecondary, modifier = Modifier.weight(1f))
@@ -683,7 +679,7 @@ fun FaceVerificationSettingsView(onBack: () -> Unit) {
                 }
             }
         }
-        DemoNotice(L("faceSettings.privacy"), icon = "lock.shield", demoOnly = false)
+        InfoNotice(L("faceSettings.privacy"), icon = "lock.shield")
     }
     EKConfirmation(confirmation) { confirmation = null }
     if (showEnrollment) FullScreenCover({ showEnrollment = false }) { FaceEnrollmentFlowView(FaceFlowMode.settings) { showEnrollment = false } }

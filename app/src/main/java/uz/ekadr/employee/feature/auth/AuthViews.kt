@@ -59,16 +59,6 @@ import uz.ekadr.employee.data.model.BadgeTone
 
 // MARK: - Small shared pieces
 
-@Composable
-fun DemoBadge(modifier: Modifier = Modifier) {
-    Text(
-        "DEMO", fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp,
-        color = Color(0.55f, 0.33f, 0f),
-        modifier = modifier.background(Color(1f, 0.87f, 0.55f), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp)
-            .testTag("demoBadge").semantics { contentDescription = L("demo.badge.a11y") },
-    )
-}
-
 /** Compact UZ / RU / EN switcher. */
 @Composable
 fun LanguageMenu() {
@@ -329,7 +319,6 @@ fun LoginView(onForgot: () -> Unit) {
         Row(Modifier.padding(top = EKSpacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EKSpacing.xs)) {
             BrandLogo(height = 34.dp, showsTagline = true)
             Spacer(Modifier.weight(1f))
-            if (AppConfig.shared.isDemo) DemoBadge()
             LanguageMenu()
         }
         session.loginNotice?.let { MessageBanner(it, "info.circle.fill", EKColor.warning, EKColor.warningSoft, "loginNotice") }
@@ -366,7 +355,6 @@ fun LoginView(onForgot: () -> Unit) {
                 }
             }
         }
-        DemoNotice(L("login.demoHint", "EK-001245", MockDataSource.demoPassword), Modifier.testTag("demoHint"))
     }
 }
 
@@ -392,7 +380,6 @@ private fun ForgotPasswordView(onBack: () -> Unit, onSent: (String) -> Unit) {
             imeAction = ImeAction.Send, accessibilityID = "forgotIdentifier", onSubmit = { submit() },
         )
         PrimaryButton(L("forgot.sendCode"), Modifier.testTag("forgotSubmit"), isLoading = isLoading) { submit() }
-        DemoNotice(L("forgot.demoHint"))
     }
 }
 
@@ -462,7 +449,6 @@ private fun OTPVerificationView(destination: String, onBack: () -> Unit, onVerif
                 )
             }
         }
-        DemoNotice(L("otp.demoHint", MockDataSource.demoOTP))
     }
 }
 
@@ -528,7 +514,6 @@ fun ForcedPasswordChangeView() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BrandLogo(height = 30.dp, showsWordmark = false)
             Spacer(Modifier.weight(1f))
-            if (AppConfig.shared.isDemo) DemoBadge()
         }
         AuthHeader("key.horizontal", L("firstLogin.title"), L("firstLogin.subtitle"))
         CustomTextField(L("firstLogin.current"), current, { current = it }, icon = "lock",

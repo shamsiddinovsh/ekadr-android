@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,9 +90,9 @@ private fun Header() {
     val session = c.session
     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BrandLogo(height = 30.dp, showsWordmark = false)
-        Text(
-            session.employee?.fullName ?: "—", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = EKColor.textPrimary,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        FitText(
+            session.employee?.fullName ?: "—", TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold), EKColor.textPrimary,
+            Modifier.weight(1f), minScale = 0.7f,
         )
         IconButton(
             "bell", L("notifications.title"), Modifier.testTag("homeNotifications"), badge = c.notifications.unreadCount,

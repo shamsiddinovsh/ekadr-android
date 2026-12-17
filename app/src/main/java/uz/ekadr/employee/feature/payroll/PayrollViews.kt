@@ -108,7 +108,6 @@ fun PayrollView(onBack: () -> Unit) {
                                 }
                             }
                         }
-                        DemoNotice(L("payroll.demoNotice"))
                     }
                 }
             }
@@ -157,7 +156,7 @@ private fun Overview() {
 private fun HeroMeta(title: String, value: String, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = EKFont.caption, color = Color.White.copy(alpha = 0.8f))
-        Text(value, style = EKFont.subheadlineMedium, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(value, style = EKFont.subheadlineMedium, color = Color.White, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -296,7 +295,6 @@ fun PayslipDetailView(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        DemoNotice(L("payslip.demoNotice"))
     }
     preview?.let { PDFPreviewSheet(it) { preview = null } }
 }

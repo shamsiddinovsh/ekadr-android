@@ -185,7 +185,7 @@ fun ProfileView() {
                     }
                 }
                 Text(
-                    "eKadr ${AppInfo.version} · ${if (AppConfig.shared.isDemo) L("about.demoBuild") else (session.context?.company?.displayName ?: "")}",
+                    listOfNotNull("eKadr ${AppInfo.version}", session.context?.company?.displayName?.takeIf { it.isNotBlank() }).joinToString(" · "),
                     style = EKFont.caption, color = EKColor.textTertiary, modifier = Modifier.padding(top = 14.dp),
                 )
             }
@@ -241,7 +241,7 @@ fun PersonalInfoView(onBack: () -> Unit) {
                 Triple(L("personal.pinfl"), if (reveal) e.pinfl else e.pinfl.masked(keepLast = 4), null),
             ))
         }
-        DemoNotice(L("personal.changeNotice"), demoOnly = false)
+        InfoNotice(L("personal.changeNotice"))
         SecondaryButton(L("personal.requestChange"), icon = "square.and.pencil", kind = SecondaryKind.tonal) { c.router.push(Route.RequestForm(RequestType.personalData, null)) }
     }
 }
@@ -285,13 +285,13 @@ fun ContactInfoView(onBack: () -> Unit) {
     EKScreen(
         L("profile.contact"), if (editing) null else onBack,
         actions = {
-            val title = if (editing) L("common.cancel") else L("common.edit")
-            Text(
-                title, style = EKFont.body, color = EKColor.brandBlue,
-                modifier = Modifier.then(if (!editing) Modifier.testTag("editContact") else Modifier)
+            val label = if (editing) L("common.cancel") else L("common.edit")
+            Box(
+                Modifier.size(44.dp).then(if (!editing) Modifier.testTag("editContact") else Modifier)
                     .ekPressable { if (editing) { editing = false; errors = emptyMap() } else { draft = session.employee; editing = true } }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) { EKSymbol(if (editing) "xmark" else "pencil", 22.dp, EKColor.brandBlue) }
         },
     ) {
         val e = session.employee ?: return@EKScreen

@@ -181,7 +181,6 @@ fun NotificationSettingsView(onBack: () -> Unit) {
         ListGroup {
             row { ToggleRow(L("notifSettings.sound"), n.sound, { v -> set { it.copy(sound = v) } }, icon = "speaker.wave.2", tone = BadgeTone.neutral) }
         }
-        DemoNotice(L("notifSettings.demo"))
     }
 }
 
@@ -221,7 +220,6 @@ fun SecuritySettingsView(onBack: () -> Unit) {
         ListGroup {
             row { NavigationRow(L("security.changePassword"), icon = "key", tone = BadgeTone.neutral) { c.router.push(Route.ChangePassword) } }
         }
-        DemoNotice(L("security.demo"))
     }
 }
 
@@ -304,7 +302,6 @@ fun AboutView(onBack: () -> Unit) {
         }
         Column(Modifier.fillMaxWidth().ekCard(), verticalArrangement = Arrangement.spacedBy(EKSpacing.sm)) {
             Text(L("about.description"), style = EKFont.body, color = EKColor.textPrimary)
-            DemoNotice(L("about.demoNotice"))
         }
         Column(Modifier.fillMaxWidth().ekCard(padding = EKSpacing.md)) {
             InfoRow(L("about.platform"), "Android · Jetpack Compose")

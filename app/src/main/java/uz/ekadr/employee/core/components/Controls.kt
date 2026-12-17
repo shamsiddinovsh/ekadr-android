@@ -342,10 +342,9 @@ fun BrandLogo(modifier: Modifier = Modifier, height: Dp = 28.dp, showsWordmark: 
     }
 }
 
-/** Informational banner marking demo-only behaviour. Demo-only notices disappear in `api` mode. */
+/** Small informational banner (privacy notes, how a change is processed…). */
 @Composable
-fun DemoNotice(text: String, modifier: Modifier = Modifier, icon: String = "info.circle.fill", demoOnly: Boolean = true) {
-    if (demoOnly && !AppConfig.shared.isDemo) return
+fun InfoNotice(text: String, modifier: Modifier = Modifier, icon: String = "info.circle.fill") {
     Row(
         modifier.fillMaxWidth().background(EKColor.blueSoft.copy(alpha = 0.7f), RoundedCornerShape(EKRadius.sm)).padding(EKSpacing.sm),
         horizontalArrangement = Arrangement.spacedBy(EKSpacing.xs),

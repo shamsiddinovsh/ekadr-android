@@ -21,7 +21,7 @@ import uz.ekadr.employee.data.model.ShiftTemplate
 // Repository contracts. UI and stores depend only on these interfaces.
 // Two implementations, chosen once in `AppContainer` by `AppConfig.mode`:
 //   * `API…Repository`  (data/api)  — the eKadr backend, docs/api/EMPLOYEE_API.md;
-//   * `Mock…Repository` (data/mock) — on-device DEMO data only, always shown with a "DEMO" label.
+//   * `Mock…Repository` (data/mock) — on-device DEMO data only (no "DEMO" label in the UI since 2026-12-17).
 //     Mock code is never used in `api` mode.
 
 interface AuthRepository {

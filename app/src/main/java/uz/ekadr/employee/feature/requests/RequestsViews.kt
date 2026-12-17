@@ -133,12 +133,13 @@ fun RequestsView(onBack: (() -> Unit)? = null) {
 
 @Composable
 fun RequestTypeTile(type: RequestType, modifier: Modifier = Modifier) {
-    Column(modifier.heightIn(min = 82.dp).ekCard(padding = EKSpacing.sm + 2.dp, radius = EKRadius.md), verticalArrangement = Arrangement.spacedBy(EKSpacing.sm, Alignment.CenterVertically)) {
+    // Tall enough for a two-line title, so one- and two-line tiles in a row match.
+    Column(modifier.heightIn(min = 92.dp).ekCard(padding = EKSpacing.sm + 2.dp, radius = EKRadius.md), verticalArrangement = Arrangement.spacedBy(EKSpacing.sm, Alignment.CenterVertically)) {
         Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
             val kind = EK3DKind.forGlyph(type.glyph)
             if (kind != null) EK3DIcon(kind, 42.dp) else EKGlyphView(type.glyph, 30.dp, EKColor.logoBlue, 1.6f)
         }
-        Text(type.title, style = EKFont.subheadlineMedium, color = EKColor.textPrimary, maxLines = 2)
+        FitText(type.title, EKFont.subheadlineMedium, EKColor.textPrimary, maxLines = 2)
     }
 }
 
@@ -194,7 +195,6 @@ fun RequestDetailView(id: String, onBack: () -> Unit) {
                         }
                     }
                 }
-                Text(L("request.detail.attachmentsDemo"), style = EKFont.caption, color = EKColor.textTertiary)
             }
         }
         if (r.status.isActive) {
@@ -208,7 +208,6 @@ fun RequestDetailView(id: String, onBack: () -> Unit) {
                 c.router.push(if (r.type == RequestType.leave) Route.LeaveForm else Route.RequestForm(r.type, null))
             }
         }
-        DemoNotice(L("request.demoNotice"))
     }
     EKConfirmation(confirmation) { confirmation = null }
 }
@@ -283,7 +282,6 @@ fun RequestSubmittedView(request: EmployeeRequest) {
             HorizontalDivider(color = EKColor.panelBorder, thickness = 0.5.dp)
             InfoRow(L("request.field.created"), EKFormat.dateTime(request.createdAt))
         }
-        DemoNotice(L("request.submitted.demo"))
         Spacer(Modifier.weight(1f))
         Column(verticalArrangement = Arrangement.spacedBy(EKSpacing.xs)) {
             PrimaryButton(L("request.submitted.view"), Modifier.testTag("viewSubmittedRequest"), icon = "doc.text.magnifyingglass") { c.router.replaceTop(Route.RequestDetail(request.id)) }
@@ -502,7 +500,7 @@ private fun RequestFields(m: RequestFormModel) {
                 accessibilityID = "newValue",
             )
             TextAreaField(L("request.field.reason"), m.reason, { m.reason = it }, placeholder = L("form.reasonPlaceholder"), limit = 300, isOptional = true)
-            DemoNotice(L("form.personal.notice"), demoOnly = false)
+            InfoNotice(L("form.personal.notice"))
         }
         RequestType.certificate -> {
             SelectField(L("request.field.certificate"), CertificateKind.entries, m.certificateKind, { m.certificateKind = it }, { it.title }, icon = { "doc.badge.ellipsis" }, error = m.errors["kind"])

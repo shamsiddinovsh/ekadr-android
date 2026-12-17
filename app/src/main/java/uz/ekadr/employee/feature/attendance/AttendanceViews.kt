@@ -43,7 +43,6 @@ import uz.ekadr.employee.core.navigation.MissingItemView
 import uz.ekadr.employee.core.navigation.Route
 import uz.ekadr.employee.core.util.*
 import uz.ekadr.employee.data.model.*
-import uz.ekadr.employee.feature.auth.DemoBadge
 import uz.ekadr.employee.feature.auth.LoadState
 import uz.ekadr.employee.feature.face.FaceCaptureView
 import uz.ekadr.employee.feature.face.FaceEnrollmentFlowView
@@ -412,7 +411,7 @@ fun AttendanceHistoryView(onBack: () -> Unit) {
     EKScreen(L("attendance.history.title"), onBack, contentPadding = PaddingValues(vertical = EKSpacing.md), spacing = EKSpacing.md) {
         MonthSwitcher(month, { month = it }, Modifier.padding(horizontal = EKSpacing.page), maximum = Instant.now())
         val s = a.summary(month, month.addingMonths(1).addingDays(-1))
-        Row(Modifier.padding(horizontal = EKSpacing.page), horizontalArrangement = Arrangement.spacedBy(EKSpacing.xs)) {
+        Row(Modifier.padding(horizontal = EKSpacing.page).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(EKSpacing.xs)) {
             MiniStat(EKFormat.percent(s.attendanceRate), L("attendance.rate"), Modifier.weight(1f))
             MiniStat(EKFormat.duration(s.workedMinutes), L("attendance.stat.worked"), Modifier.weight(1f))
             MiniStat("${s.lateCount}", L("attendance.stat.late"), Modifier.weight(1f))
@@ -437,11 +436,12 @@ fun AttendanceHistoryView(onBack: () -> Unit) {
 @Composable
 private fun MiniStat(value: String, title: String, modifier: Modifier) {
     Column(
-        modifier.panel(EKRadius.sm).padding(vertical = EKSpacing.sm, horizontal = 2.dp).semantics(mergeDescendants = true) {},
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier.fillMaxHeight().panel(EKRadius.sm).padding(vertical = EKSpacing.sm, horizontal = 4.dp).semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = EKColor.textPrimary, maxLines = 1)
-        Text(title, style = EKFont.caption, color = EKColor.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(value, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold), EKColor.textPrimary, minScale = 0.7f)
+        // Up to two lines, so "Ishlangan vaqt" / "Qo'shimcha vaqt" stay whole on narrow phones.
+        Text(title, style = EKFont.caption, color = EKColor.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -567,7 +567,6 @@ fun AttendanceFlowSheet() {
                     if (flow.action == AttendanceAction.checkOut) L("attendance.action.checkOut") else L("attendance.action.checkIn"),
                     style = EKFont.title, color = EKColor.textPrimary, modifier = Modifier.weight(1f),
                 )
-                if (AppConfig.shared.isDemo) DemoBadge()
             }
             when (stage) {
                 is AttendanceFlow.Stage.Failed -> {

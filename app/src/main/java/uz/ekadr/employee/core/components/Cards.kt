@@ -9,6 +9,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -181,16 +183,47 @@ fun ScheduleTimeline(items: List<TimelineItem>, modifier: Modifier = Modifier) {
 /** Key–value row for detail screens. */
 @Composable
 fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, icon: String? = null, valueColor: Color = EKColor.textPrimary) {
-    Row(
-        modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EKSpacing.sm),
-    ) {
-        if (icon != null) EKSymbol(icon, 20.dp, EKColor.textSecondary)
-        Text(label, style = EKFont.subheadline, color = EKColor.textSecondary)
-        Spacer(Modifier.weight(1f).widthIn(min = EKSpacing.md))
-        SelectionContainer {
-            Text(value, style = EKFont.subheadlineMedium, color = valueColor, textAlign = TextAlign.End)
+    // One line when label and value fit side by side (on narrow phones too),
+    // otherwise the value moves under the label instead of wrapping mid-word.
+    Layout(
+        content = {
+            if (icon != null) Box { EKSymbol(icon, 20.dp, EKColor.textSecondary) }
+            Text(label, style = EKFont.subheadline, color = EKColor.textSecondary)
+            SelectionContainer { Text(value, style = EKFont.subheadlineMedium, color = valueColor) }
+        },
+        modifier = modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {},
+    ) { measurables, constraints ->
+        val gap = EKSpacing.sm.roundToPx()
+        val minSpacer = EKSpacing.md.roundToPx()
+        val stackGap = 2.dp.roundToPx()
+        val iconP = if (icon != null) measurables[0].measure(Constraints()) else null
+        val labelM = measurables[measurables.size - 2]
+        val valueM = measurables.last()
+        val lead = iconP?.let { it.width + gap } ?: 0
+        val labelW = labelM.maxIntrinsicWidth(Constraints.Infinity)
+        val valueW = valueM.maxIntrinsicWidth(Constraints.Infinity)
+        val oneLine = lead + labelW + gap * 2 + minSpacer + valueW
+        val maxW = constraints.maxWidth
+        if (!constraints.hasBoundedWidth || oneLine <= maxW) {
+            val l = labelM.measure(Constraints(maxWidth = labelW))
+            val v = valueM.measure(Constraints(maxWidth = valueW))
+            val w = if (constraints.hasBoundedWidth) maxW else oneLine
+            val h = maxOf(iconP?.height ?: 0, l.height, v.height).coerceAtLeast(constraints.minHeight)
+            layout(w, h) {
+                iconP?.place(0, (h - iconP.height) / 2)
+                l.place(lead, (h - l.height) / 2)
+                v.place(w - v.width, (h - v.height) / 2)
+            }
+        } else {
+            val textW = (maxW - lead).coerceAtLeast(0)
+            val l = labelM.measure(Constraints(maxWidth = textW))
+            val v = valueM.measure(Constraints(maxWidth = textW))
+            val h = maxOf(iconP?.height ?: 0, l.height + stackGap + v.height).coerceAtLeast(constraints.minHeight)
+            layout(maxW, h) {
+                iconP?.place(0, 0)
+                l.place(lead, 0)
+                v.place(lead, l.height + stackGap)
+            }
         }
     }
 }

@@ -25,7 +25,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Backend boshqa jamoa tomonidan yozilmoqda — hozircha ilova **DEMO** ma'lumotlar bilan ishlaydi.
 
 - Login: `EK-001245` / `demo1234`
-- Sozlamalar → Demo: siyosatlar (yuz, joylashuv), tarmoq xatolarini simulyatsiya, demo'ni qayta tiklash
+- Sozlamalar → Test sozlamalari: siyosatlar (yuz, joylashuv), tarmoq xatolarini simulyatsiya, ma'lumotlarni qayta tiklash
+- Ilova interfeysida "DEMO" belgisi va demo eslatmalari ko'rsatilmaydi (2026-12-17 qarori); ma'lumotlar esa demo bo'lib qoladi
 
 ## Arxitektura
 

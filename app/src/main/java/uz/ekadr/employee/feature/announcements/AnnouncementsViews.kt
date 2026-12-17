@@ -1,6 +1,7 @@
 package uz.ekadr.employee.feature.announcements
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -153,9 +155,13 @@ fun NotificationsView(onBack: () -> Unit) {
     EKScreen(
         L("notifications.title"), onBack, scrollable = false,
         actions = {
-            TextButton({ scope.launch { store.markAllRead() } }, enabled = store.unreadCount > 0, modifier = Modifier.testTag("markAllRead")) {
-                Text(L("notifications.markAllRead"), color = if (store.unreadCount > 0) EKColor.brandBlue else EKColor.textTertiary, fontSize = 15.sp)
-            }
+            val canMark = store.unreadCount > 0
+            Box(
+                Modifier.size(44.dp).testTag("markAllRead")
+                    .clickable(enabled = canMark) { scope.launch { store.markAllRead() } }
+                    .semantics { contentDescription = L("notifications.markAllRead") },
+                contentAlignment = Alignment.Center,
+            ) { EKSymbol("checkmark.circle", 24.dp, if (canMark) EKColor.brandBlue else EKColor.textTertiary) }
         },
     ) {
         val reserve = LocalBottomBarReserve.current

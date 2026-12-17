@@ -126,6 +126,7 @@ object SFIcons {
             "mappin.and.ellipse" to (O.Place to R.Place),
             "megaphone" to (O.Campaign to R.Campaign),
             "message.badge.filled" to (O.MarkChatUnread to R.MarkChatUnread),
+            "minus" to (O.Remove to R.Remove),
             "minus.circle" to (O.RemoveCircleOutline to R.RemoveCircle),
             "moon" to (O.DarkMode to R.DarkMode),
             "moon.zzz" to (O.Bedtime to R.Bedtime),
@@ -183,9 +184,14 @@ object SFIcons {
         )
     }
 
+    private val fillSuffix = Regex("""\.fill(?=\.|$)""")
+
     fun vector(name: String): ImageVector {
-        val filled = name.contains(".fill")
-        val base = name.replace(".fill", "")
+        // ".fill" picks the filled variant; names such as "circle.lefthalf.filled" are mapped as they are
+        // (stripping ".fill" from them used to leave "circle.lefthalfed" and fall back to a plain circle).
+        val filled = fillSuffix.containsMatchIn(name) || name.endsWith(".filled")
+        map[name]?.let { return if (filled) it.second else it.first }
+        val base = name.replace(fillSuffix, "")
         val pair = map[base] ?: map[base.substringBeforeLast('.', base)] ?: (O.Circle to R.Circle)
         return if (filled) pair.second else pair.first
     }

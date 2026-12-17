@@ -176,16 +176,16 @@ private fun MetricsCard(workState: WorkState, record: AttendanceRecord?, worked:
 @Composable
 private fun Metric(icon: String, title: String, value: String, modifier: Modifier) {
     Row(
-        modifier.padding(horizontal = 16.dp).semantics(mergeDescendants = true) {},
+        modifier.padding(horizontal = 12.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
             val k = EK3DKind.forSymbol(icon)
             if (k != null) EK3DIcon(k, 42.dp) else EKSymbol(icon, 28.dp, EKColor.logoBlue)
         }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, fontSize = 13.sp, color = EKColor.textSecondary, maxLines = 1)
+            FitText(title, TextStyle(fontSize = 13.sp), EKColor.textSecondary, minScale = 0.75f)
             Text(value, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = EKColor.textPrimary, maxLines = 1)
         }
     }
